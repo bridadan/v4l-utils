@@ -311,7 +311,20 @@ static inline double fract2f(const struct v4l2_fract *f)
 	return (double)f->numerator / (double)f->denominator;
 }
 
-#define doioctl(n, r, p) v4l_named_ioctl((n)->g_v4l_fd(), #r, r, p)
+extern std::string override_driver_name;
+
+inline int test_doioctl(struct node *n, const char *name, unsigned long cmd, void *arg)
+{
+	int retval = v4l_named_ioctl(n->g_v4l_fd(), name, cmd, arg);
+	if (retval == 0 && cmd == VIDIOC_QUERYCAP && arg != nullptr && !override_driver_name.empty()) {
+		struct v4l2_capability *cap = (struct v4l2_capability *)arg;
+		strncpy((char *)cap->driver, override_driver_name.c_str(), sizeof(cap->driver) - 1);
+		cap->driver[sizeof(cap->driver) - 1] = '\0';
+	}
+	return retval;
+}
+
+#define doioctl(n, r, p) test_doioctl(n, #r, r, p)
 
 const char *ok(int res);
 int check_string(const char *s, size_t len);

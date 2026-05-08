@@ -52,6 +52,7 @@ enum Option {
 	OptHelp = 'h',
 	OptSetMediaDevice = 'm',
 	OptSetMediaDeviceOnly = 'M',
+	OptDriverName = 'N',
 	OptNoWarnings = 'n',
 	OptNoProgress = 'P',
 	OptSetRadioDevice = 'r',
@@ -87,6 +88,7 @@ bool exit_on_warn;
 bool is_vivid;
 bool is_uvcvideo;
 int media_fd = -1;
+std::string override_driver_name;
 unsigned warnings;
 bool has_mmu = true;
 
@@ -130,6 +132,7 @@ static struct option long_options[] = {
 	{"help", no_argument, nullptr, OptHelp},
 	{"verbose", no_argument, nullptr, OptVerbose},
 	{"color", required_argument, nullptr, OptColor},
+	{"driver-name", required_argument, nullptr, OptDriverName},
 	{"no-warnings", no_argument, nullptr, OptNoWarnings},
 	{"no-progress", no_argument, nullptr, OptNoProgress},
 	{"exit-on-fail", no_argument, nullptr, OptExitOnFail},
@@ -255,6 +258,8 @@ static void usage()
 	printf("                     then this defaults to 90%%.\n");
 	printf("  -E, --exit-on-fail Exit on the first fail.\n");
 	printf("  -h, --help         Display this help message.\n");
+	printf("  -N, --driver-name <name>\n");
+	printf("                     Override driver name with <name>.\n");
 	printf("  -C, --color <when> Highlight OK/warn/fail/FAIL strings with colors\n");
 	printf("                     <when> can be set to always, never, or auto (the default)\n");
 	printf("  -n, --no-warnings  Turn off warning messages.\n");
@@ -1024,6 +1029,13 @@ void testNode(struct node &node, struct node &node_m2m_cap, struct node &expbuf_
 		printf("Compliance test for device ");
 	else
 		printf("Compliance test for %s device ", driver.c_str());
+
+	struct v4l2_capability real_vcap;
+	node.querycap(real_vcap);
+	if (driver != reinterpret_cast<const char *>(real_vcap.driver)) {
+		printf("(overridden from %s) ", reinterpret_cast<const char *>(real_vcap.driver));
+	}
+
 	printf("%s%s:\n\n", node.device, node.g_direct() ? "" : " (using libv4l2)");
 
 	if (node.g_caps() & (V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_VBI_CAPTURE |
@@ -1808,6 +1820,9 @@ int main(int argc, char **argv)
 					std::exit(EXIT_FAILURE);
 				}
 			}
+			break;
+		case OptDriverName:
+			override_driver_name = optarg;
 			break;
 		case OptColor:
 			if (!strcmp(optarg, "always"))
